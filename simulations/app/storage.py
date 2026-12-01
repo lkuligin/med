@@ -76,6 +76,8 @@ def create_session_record(
         "created_at": timestamp,
         "updated_at": timestamp,
         "status": SESSION_STATUS_ACTIVE,
+        "end_chat_clicked": False,
+        "ended_at": None,
         "doctor": {
             "email": doctor_email,
             "user_id": doctor_user_id,
@@ -127,11 +129,15 @@ def mark_session_ended(
     session: dict[str, Any],
     *,
     status: str = SESSION_STATUS_ENDED_BY_DOCTOR,
+    end_chat_clicked: bool = True,
     timestamp: str | None = None,
 ) -> dict[str, Any]:
-    """Marks ``session`` as ended and updates ``updated_at``."""
+    """Marks ``session`` as ended, records end-chat click/timestamp, and updates ``updated_at``."""
+    ended_ts = timestamp or utc_now_iso()
     session["status"] = status
-    session["updated_at"] = timestamp or utc_now_iso()
+    session["end_chat_clicked"] = bool(end_chat_clicked)
+    session["ended_at"] = ended_ts
+    session["updated_at"] = ended_ts
     return session
 
 

@@ -278,6 +278,8 @@ class TestRestApiEndpoints(unittest.IsolatedAsyncioTestCase):
         )
         sid = session["session_id"]
         self.assertEqual(session["status"], "active")
+        self.assertFalse(session["end_chat_clicked"])
+        self.assertIsNone(session["ended_at"])
         self.assertEqual(len(session["turns"]), 1)
         self.assertEqual(session["turns"][0]["source"], "llm")
         self.assertEqual(
@@ -320,10 +322,17 @@ class TestRestApiEndpoints(unittest.IsolatedAsyncioTestCase):
         persisted = self.store.load(sid)
         self.assertEqual(len(persisted["turns"]), 3)
 
-        # 4. End session -> status updated, further messages rejected with 409
+        # 4. End session -> status updated, end_chat_clicked & ended_at persisted, further messages rejected with 409
         end_resp = await end_fn(session_id=sid, user=self.doctor)
         self.assertEqual(end_resp["status"], "ended_by_doctor")
-        self.assertEqual(self.store.load(sid)["status"], "ended_by_doctor")
+        self.assertTrue(end_resp["end_chat_clicked"])
+        self.assertIsNotNone(end_resp["ended_at"])
+        self.assertEqual(end_resp["ended_at"], end_resp["updated_at"])
+
+        ended_persisted = self.store.load(sid)
+        self.assertEqual(ended_persisted["status"], "ended_by_doctor")
+        self.assertTrue(ended_persisted["end_chat_clicked"])
+        self.assertEqual(ended_persisted["ended_at"], end_resp["ended_at"])
 
         with self.assertRaises(HTTPException) as ended_ctx:
             await msg_fn(

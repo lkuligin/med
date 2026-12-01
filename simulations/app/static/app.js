@@ -268,6 +268,8 @@
         method: "POST",
       });
       state.session.status = result.status;
+      state.session.end_chat_clicked = result.end_chat_clicked;
+      state.session.ended_at = result.ended_at;
       state.session.updated_at = result.updated_at;
       renderSession();
     } catch (err) {

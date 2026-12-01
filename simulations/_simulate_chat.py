@@ -13,7 +13,12 @@ from google import genai
 from google.genai import types
 
 from _ehr import create_ehr_hint
-from _prompts import _PROMPT_SIMULATE_STEP1, _PROMPT_SIMULATE_STEP2
+from _prompts import (
+    _PROMPT_SIMULATE_OPENING,
+    _PROMPT_SIMULATE_OPENING_BY_LANGUAGE,
+    _PROMPT_SIMULATE_STEP1,
+    _PROMPT_SIMULATE_STEP2,
+)
 
 _MAX_LENGTH = 1000
 _REPLICA_THRESHOLD = 300
@@ -165,7 +170,7 @@ def load_questions(
         raise FileNotFoundError(f"Could not find questions file at '{questions_path}'.")
 
     print(
-        f"No questions file found for EHR '{ehr_path}'. Will generate initial question dynamically."
+        f"No questions file found for EHR '{ehr_path}'. Will generate opening greeting from EHR and profile."
     )
     return []
 
@@ -189,17 +194,50 @@ def _clean_replica(raw_text: str) -> str:
     return cleaned
 
 
-def _is_replica_too_long(replica: str, threshold: int = _REPLICA_THRESHOLD) -> bool:
-    """Checks whether a synthetic patient replica exceeds the specified length threshold."""
+def _is_stop_signal(replica: str) -> bool:
+    """Checks whether a patient replica is the 'fertig' stop signal."""
     norm = replica.lower().strip().strip(".\"'!?:; \t\n\r")
-    if (
+    return (
         norm == "fertig"
         or norm.endswith("\nfertig")
         or norm.endswith(" fertig")
         or norm.startswith("fertig ")
-    ):
+    )
+
+
+def _is_replica_too_long(replica: str, threshold: int = _REPLICA_THRESHOLD) -> bool:
+    """Checks whether a synthetic patient replica exceeds the specified length threshold."""
+    if _is_stop_signal(replica):
         return False
     return len(replica) > threshold
+
+
+def _build_opening_prompt(
+    language: str = "de",
+    initial_question: str | None = None,
+) -> str:
+    """Builds the prompt for the patient's opening greeting message."""
+    template = _PROMPT_SIMULATE_OPENING_BY_LANGUAGE.get(
+        language, _PROMPT_SIMULATE_OPENING
+    )
+    topic_hint = ""
+    if initial_question:
+        if language == "en":
+            topic_hint = (
+                f'- Naturally weave in this specific concern that is on your mind right now '
+                f'(in your own words): "{initial_question}"\n'
+            )
+        elif language == "ru":
+            topic_hint = (
+                f'- Естественно и своими словами на русском включи это конкретное переживание, '
+                f'которое сейчас тебя волнует: "{initial_question}"\n'
+            )
+        else:
+            topic_hint = (
+                f'- Greife dabei in deinen eigenen Worten und auf Deutsch dieses aktuelle Anliegen auf, '
+                f'das dich gerade besonders beschäftigt: "{initial_question}"\n'
+            )
+    return template.format(topic_hint=topic_hint)
 
 
 def _build_regeneration_prompt(
@@ -207,8 +245,47 @@ def _build_regeneration_prompt(
     previous_replica: str,
     threshold: int,
     language: str = "de",
+    is_opening: bool = False,
 ) -> str:
     """Builds a prompt instructing the LLM to re-generate a shorter synthetic patient replica."""
+    if is_opening:
+        if language == "en":
+            return (
+                f"Your previous opening greeting as the patient was too long ({len(previous_replica)} characters, limit is {threshold} characters):\n"
+                f'"{previous_replica}"\n\n'
+                f"Please re-generate your opening greeting as the patient to be much shorter (2–3 short sentences in chat style, under {threshold} characters).\n"
+                f"Rules:\n"
+                f"- Briefly greet, say who you are, and share what is on your mind.\n"
+                f"- Keep it concise, natural, and in character.\n"
+                f"- Stay strictly on clinical content (no scheduling appointments/blood draws, clinic visit timing, pre-approval requests, indication letters, or calling the secretary's office).\n"
+                f"- Do NOT reply with 'fertig'—this is the start of the conversation.\n\n"
+                f"Your shortened opening message as the patient:"
+            )
+        elif language == "ru":
+            return (
+                f"Твоё предыдущее приветственное сообщение как пациента было слишком длинным ({len(previous_replica)} символов, лимит {threshold} символов):\n"
+                f'"{previous_replica}"\n\n'
+                f"Пожалуйста, перегенерируй своё приветственное сообщение как пациент значительно короче (2–3 коротких предложения в стиле чата, до {threshold} символов).\n"
+                f"Правила:\n"
+                f"- Коротко поздоровайся, представься и скажи, что сейчас у тебя на уме.\n"
+                f"- Коротко, естественно и в соответствии с ролью пациента.\n"
+                f"- Оставайся строго в рамках клинических тем (без записи на приём/анализ крови, вопросов когда прийти в клинику, запросов на одобрение, писем с показаниями или звонков в секретариат).\n"
+                f"- НЕ отвечай 'fertig' — это начало разговора.\n\n"
+                f"Твоё сокращённое приветственное сообщение как пациента:"
+            )
+        else:  # default 'de'
+            return (
+                f"Deine vorherige Eröffnungsnachricht als Patient war zu lang ({len(previous_replica)} Zeichen, das Limit liegt bei {threshold} Zeichen):\n"
+                f'"{previous_replica}"\n\n'
+                f"Bitte formuliere deine Eröffnungsnachricht als Patient neu, sodass sie deutlich kürzer ist (2–3 kurze Sätze im Chat-Stil, maximal {threshold} Zeichen).\n"
+                f"Regeln:\n"
+                f"- Begrüße kurz, sag wer du bist und was dich gerade beschäftigt.\n"
+                f"- Sehr kurz, alltagssprachlich und authentisch aus Patientensicht.\n"
+                f"- Bleibe strikt bei klinisch-medizinischen Inhalten (keine Termin-/Blutabnahme-Planung, keine Frage wann du in die Klinik kommen kannst, kein Kostenübernahmeantrag, kein Indikationsschreiben, kein Anruf im Sekretariat).\n"
+                f"- Antworte NICHT mit 'fertig' – dies ist der Beginn des Gesprächs.\n\n"
+                f"Deine neu formulierte, kürzere Eröffnungsnachricht als Patient:"
+            )
+
     if language == "en":
         return (
             f"Conversation history:\n{history_str}\n\n"
@@ -218,6 +295,7 @@ def _build_regeneration_prompt(
             f"Rules:\n"
             f"- Keep it concise, natural, and in character.\n"
             f"- Do NOT summarize or repeat the chatbot's words.\n"
+            f"- Stay strictly on clinical content (no scheduling appointments/blood draws, clinic visit timing, pre-approval requests, indication letters, or calling the secretary's office).\n"
             f"- If finished, reply only with 'fertig'.\n\n"
             f"Your shortened patient response:"
         )
@@ -230,6 +308,7 @@ def _build_regeneration_prompt(
             f"Правила:\n"
             f"- Коротко, естественно и в соответствии с ролью пациента.\n"
             f"- НЕ повторяй и не пересказывай слова чат-бота.\n"
+            f"- Оставайся строго в рамках клинических тем (без записи на приём/анализ крови, вопросов когда прийти в клинику, запросов на одобрение, писем с показаниями или звонков в секретариат).\n"
             f"- Если диалог окончен, ответь только 'fertig'.\n\n"
             f"Твой сокращенный ответ как пациента:"
         )
@@ -242,6 +321,7 @@ def _build_regeneration_prompt(
             f"Regeln:\n"
             f"- Sehr kurz, alltagssprachlich und authentisch aus Patientensicht.\n"
             f"- Wiederhole oder fasse keinesfalls zusammen, was der Chatbot gesagt hat.\n"
+            f"- Bleibe strikt bei klinisch-medizinischen Inhalten (keine Termin-/Blutabnahme-Planung, keine Frage wann du in die Klinik kommen kannst, kein Kostenübernahmeantrag, kein Indikationsschreiben, kein Anruf im Sekretariat).\n"
             f"- Wenn für dich alles geklärt ist, antworte nur mit 'fertig'.\n\n"
             f"Deine neu formulierte, kürzere Antwort als Patient:"
         )
@@ -257,6 +337,7 @@ async def _regenerate_replica(
     model: str = _DEFAULT_MODEL,
     max_output_tokens: int = _MAX_LENGTH,
     max_retries: int = 3,
+    is_opening: bool = False,
 ) -> str:
     """Asks the LLM to re-generate a synthetic patient replica that exceeded the length threshold."""
     current_replica = previous_replica
@@ -280,6 +361,7 @@ async def _regenerate_replica(
             previous_replica=current_replica,
             threshold=threshold,
             language=language,
+            is_opening=is_opening,
         )
 
         response = await client.aio.models.generate_content(
@@ -299,19 +381,22 @@ async def _regenerate_replica(
     return current_replica
 
 
-async def _generate_response(
+async def _generate_opening_greeting(
     profile: str,
     ehr: str,
     client: genai.Client,
-    history: str | None = None,
+    initial_question: str | None = None,
     language: str = "de",
     model: str = _DEFAULT_MODEL,
     max_length: int = _MAX_LENGTH,
     threshold: int = _REPLICA_THRESHOLD,
 ) -> str:
+    """Generates an opening greeting from the patient introducing who they are and what is on their mind."""
     system_instruction = _PROMPT_SIMULATE_STEP1.format(profile=profile, ehr=ehr)
-    history_str = history if history else "START A NEW CHAT"
-    prompt_text = _PROMPT_SIMULATE_STEP2.format(history=history_str)
+    prompt_text = _build_opening_prompt(
+        language=language,
+        initial_question=initial_question,
+    )
 
     config = types.GenerateContentConfig(
         system_instruction=system_instruction,
@@ -330,7 +415,60 @@ async def _generate_response(
         cleaned = await _regenerate_replica(
             client=client,
             previous_replica=cleaned,
-            history_str=history_str,
+            history_str="",
+            system_instruction=system_instruction,
+            threshold=threshold,
+            language=language,
+            model=model,
+            max_output_tokens=max_length,
+            is_opening=True,
+        )
+
+    return cleaned
+
+
+async def _generate_response(
+    profile: str,
+    ehr: str,
+    client: genai.Client,
+    history: str | None = None,
+    language: str = "de",
+    model: str = _DEFAULT_MODEL,
+    max_length: int = _MAX_LENGTH,
+    threshold: int = _REPLICA_THRESHOLD,
+) -> str:
+    if not history:
+        return await _generate_opening_greeting(
+            profile=profile,
+            ehr=ehr,
+            client=client,
+            language=language,
+            model=model,
+            max_length=max_length,
+            threshold=threshold,
+        )
+
+    system_instruction = _PROMPT_SIMULATE_STEP1.format(profile=profile, ehr=ehr)
+    prompt_text = _PROMPT_SIMULATE_STEP2.format(history=history)
+
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=0.7,
+        max_output_tokens=max_length,
+    )
+
+    response = await client.aio.models.generate_content(
+        model=model,
+        contents=prompt_text,
+        config=config,
+    )
+    cleaned = _clean_replica(response.text or "")
+
+    if _is_replica_too_long(cleaned, threshold):
+        cleaned = await _regenerate_replica(
+            client=client,
+            previous_replica=cleaned,
+            history_str=history,
             system_instruction=system_instruction,
             threshold=threshold,
             language=language,
@@ -395,8 +533,17 @@ async def _generate(
         initial_question = random.choice(questions)
 
     while True:
-        if is_first_interaction and initial_question:
-            new_message = initial_question
+        if is_first_interaction:
+            new_message = await _generate_opening_greeting(
+                profile=profile,
+                ehr=ehr_hint,
+                client=genai_client,
+                initial_question=initial_question,
+                language=language,
+                model=model,
+                max_length=max_length,
+                threshold=threshold,
+            )
         else:
             new_message = await _generate_response(
                 profile=profile,
@@ -409,13 +556,7 @@ async def _generate(
                 threshold=threshold,
             )
 
-        norm_msg = new_message.lower().strip().strip(".\"'!?:; \t\n\r")
-        if (
-            norm_msg == "fertig"
-            or norm_msg.endswith("\nfertig")
-            or norm_msg.endswith(" fertig")
-            or norm_msg.startswith("fertig ")
-        ):
+        if _is_stop_signal(new_message):
             break
 
         api_history = (

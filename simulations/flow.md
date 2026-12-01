@@ -26,11 +26,12 @@ flowchart TD
         Loader --> SysPrompt["System Instruction (_PROMPT_SIMULATE_STEP1)\nProfile + Raw EHR + Chat Persona Rules"]
         PickProfile --> SysPrompt
 
-        PickQ --> Turn1{"First turn &\nquestion exists?"}
-        Turn1 -- Yes --> MsgReady["Patient Replica"]
+        PickQ --> Turn1{"First turn?"}
+        Turn1 -- Yes --> GenOpen["_generate_opening_greeting()\n_PROMPT_SIMULATE_OPENING + optional topic hint\n(gemini, temp=0.7)"]
         Turn1 -- No --> GenResp["_generate_response()\n_PROMPT_SIMULATE_STEP2 + History\n(gemini, temp=0.7)"]
 
-        GenResp --> Clean["_clean_replica()\nStrip speaker prefix & quotes"]
+        GenOpen --> Clean["_clean_replica()\nStrip speaker prefix & quotes"]
+        GenResp --> Clean
         Clean --> LenCheck{"Length > 300 chars?\n(and not 'fertig')"}
         LenCheck -- Yes --> Regen["_regenerate_replica()\nUp to 3 retries to shorten"]
         Regen --> MsgReady
@@ -53,7 +54,7 @@ flowchart TD
 | File | Responsibility |
 | --- | --- |
 | `_ehr.py` | Loads the patient EHR JSON file and serializes it as a pretty-printed UTF-8 string (`create_ehr_hint`). |
-| `_prompts.py` | Defines the German-language prompts for psychological profile creation (`_PROMPT_STEP_1`), patient system persona (`_PROMPT_SIMULATE_STEP1`), and per-turn generation (`_PROMPT_SIMULATE_STEP2`). |
+| `_prompts.py` | Defines the prompts for psychological profile creation (`_PROMPT_STEP_1`), patient system persona (`_PROMPT_SIMULATE_STEP1`), opening greeting (`_PROMPT_SIMULATE_OPENING` / `_PROMPT_SIMULATE_OPENING_BY_LANGUAGE`), and per-turn generation (`_PROMPT_SIMULATE_STEP2`). |
 | `_generate_profile.py` | Generates and iteratively refines N psychological profiles from an EHR JSON and saves them to `results/profiles_<suffix>.json`. |
 | `_simulate_chat.py` | Orchestrates login to MAIA, loads profiles/questions, runs multi-turn patient-vs-MAIA dialogues, enforces replica length limits, and writes JSON/CSV logs. |
 
@@ -98,13 +99,15 @@ Each simulation (`_generate`) assigns a random `user_id` (`uuid4`) and randomly 
 
 For every LLM-generated patient turn (`_generate_response`):
 - **Model Config**: Uses `gemini-3.8-flash` (configurable via `--model`), `temperature = 0.7`, and `max_output_tokens = _MAX_LENGTH` (default `1000`).
-- **System Instruction (`_PROMPT_SIMULATE_STEP1`)**: Combines the sampled `{profile}` and the full `{ehr}` JSON with five explicit chat-behavior rules:
+- **System Instruction (`_PROMPT_SIMULATE_STEP1`)**: Combines the sampled `{profile}` and the full `{ehr}` JSON with six explicit chat-behavior rules:
   1. **Very short chat-style replies**: 1–3 short sentences (at most one short paragraph); never essays or structured lists.
   2. **No repetition or summarization of the bot**: Never paraphrase, summarize, or echo the chatbot's statements or statistics.
   3. **Authentic human voice**: Natural everyday language and emotions consistent with the profile; never sound like an AI, medical report, or examiner.
   4. **Single focus**: React to the one point that matters most right now, or ask a direct follow-up question.
-  5. **Termination signal**: Reply exclusively with the single word `'fertig'` when all questions are answered or the patient wants to end the chat.
-- **Turn Prompt (`_PROMPT_SIMULATE_STEP2`)**: Passes the flattened conversation history from `_merge_history()` (`Patient: ...` / `Chatbot: ...` lines, or `"START A NEW CHAT"` on turn 1 when no seed question is provided), followed by a brief reminder of the core rules.
+  5. **Clinical content only**: Stay strictly on clinical/medical topics (symptoms, side effects, diagnosis, treatments, risks, health concerns) and avoid administrative/logistical topics such as scheduling appointments or blood draws, asking when to come into the clinic, pre-approval requests, indication letters, or calling the secretary's office.
+  6. **Termination signal**: Reply exclusively with the single word `'fertig'` when all questions are answered or the patient wants to end the chat.
+- **Opening Greeting (`_generate_opening_greeting`)**: On the first turn (`is_first_interaction = True`, or whenever `_generate_response` is called with empty history), generates a brief opening greeting from the patient using their synthetic EHR and psychological profile via `_PROMPT_SIMULATE_OPENING_BY_LANGUAGE` (`de`, `en`, `ru`), where they briefly introduce who they are and what is on their mind. If a seed question was sampled from `*_questions.json`, it is passed as a topic hint so the patient weaves that concern naturally into their greeting.
+- **Turn Prompt (`_PROMPT_SIMULATE_STEP2`)**: On subsequent turns, passes the flattened conversation history from `_merge_history()` (`Patient: ...` / `Chatbot: ...` lines), followed by a brief reminder of the core rules.
 
 ### 3. Post-Processing & Length Guardrail
 Because LLMs tend to drift toward verbose or formatted outputs, every generated replica passes through a two-step post-processing pipeline:

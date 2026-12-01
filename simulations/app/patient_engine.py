@@ -64,7 +64,13 @@ Verhalte dich genau wie ein echter Mensch, der in einem Messenger/Chat auf seine
    - Reagiere nur auf den einen Gedanken, der dich gerade am meisten berührt oder interessiert, oder stelle direkt eine kurze Folgefrage.
 
 5. SPRACHE (IMMER DEUTSCH):
-   - Antworte IMMER ausschließlich auf Deutsch (natürliches, alltagssprachliches Deutsch), auch wenn dein Profil, deine Patientenakte (EHR) oder frühere Nachrichten im Chat auf Englisch oder in einer anderen Sprache verfasst sind."""
+   - Antworte IMMER ausschließlich auf Deutsch (natürliches, alltagssprachliches Deutsch), auch wenn dein Profil, deine Patientenakte (EHR) oder frühere Nachrichten im Chat auf Englisch oder in einer anderen Sprache verfasst sind.
+
+6. NUR KLINISCHE INHALTE (KEINE ORGANISATION ODER BÜROKRATIE):
+   - Bleibe strikt bei klinisch-medizinischen Themen (Symptome, Nebenwirkungen, Diagnose, Therapieoptionen, Risiken, Befunde, persönliche Sorgen rund um Gesundheit und Behandlung).
+   - Frage NICHT danach, Termine oder eine Blutabnahme zu vereinbaren, und frage NICHT, wann du in die Klinik kommen kannst.
+   - Sprich KEINE administrativen oder organisatorischen Themen an, wie z. B. Kostenübernahmeanträge / Vorabgenehmigungen (Pre-Approval), Indikationsschreiben, Anrufe im Sekretariat, Überweisungen oder Terminlogistik.
+   - Falls der Arzt / die Ärztin organisatorische Schritte erwähnt, gehe nicht darauf ein, sondern lenke das Gespräch zurück auf die medizinisch-klinische Frage."""
 
 INTERACTIVE_PATIENT_TURN_PROMPT = """Bisheriger Gesprächsverlauf:
 {history}
@@ -75,19 +81,18 @@ Wichtige Regeln für deine Antwort als Patient:
 - Wenn das Gespräch gerade beginnt oder der Arzt / die Ärztin dich begrüßt hat, grüße kurz und natürlich zurück.
 - Wiederhole und fasse NICHT zusammen, was der Arzt / die Ärztin gerade gesagt hat.
 - Reagiere direkt aus deiner persönlichen Sicht oder stelle deine nächste konkrete Frage.
+- Bleibe strikt bei klinisch-medizinischen Inhalten (keine Termin- oder Blutabnahme-Planung, keine Frage wann du in die Klinik kommen kannst, kein Kostenübernahmeantrag/Vorabgenehmigung, kein Indikationsschreiben, kein Anruf im Sekretariat).
 
 Deine nächste Nachricht als Patient (auf Deutsch):"""
 
-INTERACTIVE_PATIENT_OPENING_PROMPT = """Du beginnst jetzt ein neues Chatgespräch mit deinem Arzt / deiner Ärztin.
-
-Thematische Ausgangslage / Kernanliegen für deine erste Nachricht (als inhaltliche Basis):
-{seed_question}
-
-Wichtige Regeln für deine erste Nachricht als Patient:
+INTERACTIVE_PATIENT_OPENING_PROMPT = """Du beginnst jetzt ein neues Chatgespräch mit deinem Arzt / deiner Ärztin. Es gibt noch keinen Gesprächsverlauf.
+{seed_section}
+Schreibe deine kurze Eröffnungsnachricht als Patient/Patientin auf Basis deiner elektronischen Patientenakte (EHR) und deines psychologischen Profils:
+- Beginne mit einer kurzen, natürlichen Begrüßung (z. B. „Hallo,“ oder „Guten Tag,“) und sag kurz in eigenen Worten, wer du bist und was deine aktuelle Situation ist.
+- Sag direkt, was dich gerade beschäftigt (welche klinische Sorge, Frage oder welches Gefühl dir auf dem Herzen liegt).
 - Antworte IMMER ausschließlich auf Deutsch (natürliches, alltagssprachliches Deutsch).
-- Beginne mit einer kurzen, natürlichen Begrüßung (z. B. „Hallo,“ oder „Guten Tag,“).
-- Nutze die obige Ausgangslage als inhaltliche und emotionale Basis, aber formuliere sie frei, authentisch und mit natürlicher menschlicher Variation in deinen eigenen Worten (passend zu deinem Profil) — übersetze sie NICHT mechanisch Wort für Wort.
-- Antworte kurz (1–3 Sätze im Chat-Stil).
+- Antworte kurz (2–3 kurze Sätze im Chat-Stil, keine Aufzählungen, kein medizinischer Bericht).
+- Bleibe strikt bei klinisch-medizinischen Inhalten (keine Termin- oder Blutabnahme-Planung, keine Frage wann du in die Klinik kommen kannst, kein Kostenübernahmeantrag/Vorabgenehmigung, kein Indikationsschreiben, kein Anruf im Sekretariat).
 
 Deine erste Nachricht als Patient (auf Deutsch):"""
 
@@ -138,11 +143,21 @@ def build_turn_prompt(turns: Sequence[Mapping[str, Any]] | None) -> tuple[str, s
     return history_str, prompt_text
 
 
-def build_opening_prompt(seed_question: str) -> tuple[str, str]:
-    """Builds ``(history_str, prompt_text)`` for an opening turn based on a feed question."""
+def build_opening_prompt(seed_question: str | None = None) -> tuple[str, str]:
+    """Builds ``(history_str, prompt_text)`` for the patient's opening greeting."""
     history_str = "START A NEW CHAT"
+    cleaned_seed = (seed_question or "").strip()
+    if cleaned_seed:
+        seed_section = (
+            "\nThematische Ausgangslage / Kernanliegen für deine erste Nachricht "
+            "(als inhaltliche Basis, frei und authentisch in eigenen Worten formuliert — "
+            "nicht mechanisch übersetzen):\n"
+            f"{cleaned_seed}\n"
+        )
+    else:
+        seed_section = ""
     prompt_text = INTERACTIVE_PATIENT_OPENING_PROMPT.format(
-        seed_question=seed_question.strip()
+        seed_section=seed_section
     )
     return history_str, prompt_text
 
@@ -182,7 +197,8 @@ async def generate_patient_replica(
     threshold via ``_is_replica_too_long`` and ``_regenerate_replica``.
     """
     system_instruction = build_system_instruction(profile=profile, ehr=ehr)
-    if seed_question and not turns:
+    is_opening = not turns
+    if is_opening:
         history_str, prompt_text = build_opening_prompt(seed_question)
     else:
         history_str, prompt_text = build_turn_prompt(turns)
@@ -212,6 +228,7 @@ async def generate_patient_replica(
             model=model,
             max_output_tokens=max_output_tokens,
             max_retries=max_retries,
+            is_opening=is_opening,
         )
         regenerated = True
 

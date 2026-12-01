@@ -306,11 +306,13 @@ def create_app(
         user: AuthenticatedUser = Depends(get_current_user),
     ) -> dict[str, Any]:
         session = await _load_owned_session(resolved_store, session_id, user)
-        mark_session_ended(session)
+        mark_session_ended(session, end_chat_clicked=True)
         await resolved_store.asave(session)
         return {
             "session_id": session["session_id"],
             "status": session["status"],
+            "end_chat_clicked": session["end_chat_clicked"],
+            "ended_at": session["ended_at"],
             "updated_at": session["updated_at"],
             "turn_count": len(session.get("turns", [])),
         }

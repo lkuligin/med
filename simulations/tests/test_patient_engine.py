@@ -73,8 +73,20 @@ class TestPatientEnginePromptsAndFormatting(unittest.TestCase):
     def test_prompts_exclude_fertig_stop_token_rule(self) -> None:
         self.assertNotIn("fertig", patient_engine.INTERACTIVE_PATIENT_SYSTEM_PROMPT.lower())
         self.assertNotIn("fertig", patient_engine.INTERACTIVE_PATIENT_TURN_PROMPT.lower())
+        self.assertNotIn("fertig", patient_engine.INTERACTIVE_PATIENT_OPENING_PROMPT.lower())
         self.assertIn("1 bis 3 kurze Sätze", patient_engine.INTERACTIVE_PATIENT_SYSTEM_PROMPT)
         self.assertIn("1–3 Sätze", patient_engine.INTERACTIVE_PATIENT_TURN_PROMPT)
+
+    def test_prompts_steer_to_clinical_content_only(self) -> None:
+        for prompt in (
+            patient_engine.INTERACTIVE_PATIENT_SYSTEM_PROMPT,
+            patient_engine.INTERACTIVE_PATIENT_TURN_PROMPT,
+            patient_engine.INTERACTIVE_PATIENT_OPENING_PROMPT,
+        ):
+            self.assertIn("Blutabnahme", prompt)
+            self.assertIn("Klinik", prompt)
+            self.assertIn("Indikationsschreiben", prompt)
+            self.assertIn("Sekretariat", prompt)
 
     def test_prompts_require_german_replies(self) -> None:
         self.assertIn("ausschließlich auf Deutsch", patient_engine.INTERACTIVE_PATIENT_SYSTEM_PROMPT)
@@ -171,8 +183,8 @@ class TestPatientEngineGeneration(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["regenerated"])
         self.assertEqual(client.aio.models.generate_content.await_count, 2)
 
-    async def test_generate_opening_reply_uses_start_new_chat(self) -> None:
-        client = _make_mock_client(["Hallo, ich habe eine Frage zu meinen Tabletten."])
+    async def test_generate_opening_reply_without_seed_uses_opening_greeting_prompt(self) -> None:
+        client = _make_mock_client(["Hallo, ich bin Sarah, 34. Ich habe eine Frage zu meinen Tabletten."])
         engine = patient_engine.PatientEngine(client=client)
 
         result = await engine.generate_opening_reply(
@@ -180,10 +192,12 @@ class TestPatientEngineGeneration(unittest.IsolatedAsyncioTestCase):
             ehr='{"id": "ehr-3"}',
         )
 
-        self.assertEqual(result["text"], "Hallo, ich habe eine Frage zu meinen Tabletten.")
+        self.assertEqual(result["text"], "Hallo, ich bin Sarah, 34. Ich habe eine Frage zu meinen Tabletten.")
         self.assertFalse(result["regenerated"])
         call_kwargs = client.aio.models.generate_content.await_args.kwargs
-        self.assertIn("START A NEW CHAT", call_kwargs["contents"])
+        self.assertIn("Eröffnungsnachricht", call_kwargs["contents"])
+        self.assertIn("wer du bist", call_kwargs["contents"])
+        self.assertIn("was dich gerade beschäftigt", call_kwargs["contents"])
 
     async def test_generate_opening_reply_with_seed_question_uses_opening_prompt(self) -> None:
         client = _make_mock_client(["Guten Tag, ich mache mir große Sorgen wegen meiner Zyste."])

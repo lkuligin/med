@@ -72,6 +72,8 @@ class TestSessionSchemaHelpers(unittest.TestCase):
         )
 
         self.assertEqual(session["status"], "active")
+        self.assertFalse(session["end_chat_clicked"])
+        self.assertIsNone(session["ended_at"])
         self.assertEqual(session["doctor"], {"email": "doctor@example.com", "user_id": "109876543210"})
         self.assertEqual(
             session["patient"],
@@ -118,6 +120,8 @@ class TestSessionSchemaHelpers(unittest.TestCase):
         self.assertEqual([t0["turn_index"], t1["turn_index"], t2["turn_index"]], [0, 1, 2])
         self.assertEqual(t2["metadata"], {"char_count": 50, "regenerated": False})
         self.assertEqual(session["status"], "ended_by_doctor")
+        self.assertTrue(session["end_chat_clicked"])
+        self.assertEqual(session["ended_at"], "2026-11-20T11:03:12Z")
         self.assertEqual(session["updated_at"], "2026-11-20T11:03:12Z")
 
     def test_validate_session_id_rejects_traversal(self) -> None:
@@ -156,6 +160,9 @@ class TestLocalSessionStore(unittest.IsolatedAsyncioTestCase):
             await store.asave(reloaded)
             final = await store.aload("sess-local-1")
             self.assertEqual(final["status"], "ended_by_doctor")
+            self.assertTrue(final["end_chat_clicked"])
+            self.assertIsNotNone(final["ended_at"])
+            self.assertEqual(final["ended_at"], final["updated_at"])
 
             with self.assertRaises(storage.SessionNotFoundError):
                 await store.aload("missing-session")
