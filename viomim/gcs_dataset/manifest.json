@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "index_format": "<QI",
+  "total_cases": 9334,
+  "domains": [
+    {
+      "slug": "cardiology_vascular",
+      "name": "Cardiology & Vascular",
+      "count": 500,
+      "data_file": "domains/cardiology_vascular.jsonl",
+      "index_file": "domains/cardiology_vascular.idx"
+    },
+    {
+      "slug": "dermatology",
+      "name": "Dermatology",
+      "count": 500,
+      "data_file": "domains/dermatology.jsonl",
+      "index_file": "domains/dermatology.idx"
+    },
+    {
+      "slug": "endocrinology_metabolism",
+      "name": "Endocrinology & Metabolism",
+      "count": 500,
+      "data_file": "domains/endocrinology_metabolism.jsonl",
+      "index_file": "domains/endocrinology_metabolism.idx"
+    },
+    {
+      "slug": "gastroenterology_hepatology",
+      "name": "Gastroenterology & Hepatology",
+      "count": 500,
+      "data_file": "domains/gastroenterology_hepatology.jsonl",
+      "index_file": "domains/gastroenterology_hepatology.idx"
+    },
+    {
+      "slug": "general_other_surgery",
+      "name": "General & Other Surgery",
+      "count": 500,
+      "data_file": "domains/general_other_surgery.jsonl",
+      "index_file": "domains/general_other_surgery.idx"
+    },
+    {
+      "slug": "gynecology_obstetrics",
+      "name": "Gynecology & Obstetrics",
+      "count": 500,
+      "data_file": "domains/gynecology_obstetrics.jsonl",
+      "index_file": "domains/gynecology_obstetrics.idx"
+    },
+    {
+      "slug": "hematology",
+      "name": "Hematology",
+      "count": 500,
+      "data_file": "domains/hematology.jsonl",
+      "index_file": "domains/hematology.idx"
+    },
+    {
+      "slug": "infectious_disease",
+      "name": "Infectious Disease",
+      "count": 500,
+      "data_file": "domains/infectious_disease.jsonl",
+      "index_file": "domains/infectious_disease.idx"
+    },
+    {
+      "slug": "internal_medicine_general",
+      "name": "Internal Medicine (General)",
+      "count": 500,
+      "data_file": "domains/internal_medicine_general.jsonl",
+      "index_file": "domains/internal_medicine_general.idx"
+    },
+    {
+      "slug": "nephrology_urology",
+      "name": "Nephrology & Urology",
+      "count": 500,
+      "data_file": "domains/nephrology_urology.jsonl",
+      "index_file": "domains/nephrology_urology.idx"
+    },
+    {
+      "slug": "neurology_neurosurgery",
+      "name": "Neurology & Neurosurgery",
+      "count": 500,
+      "data_file": "domains/neurology_neurosurgery.jsonl",
+      "index_file": "domains/neurology_neurosurgery.idx"
+    },
+    {
+      "slug": "oncology",
+      "name": "Oncology",
+      "count": 500,
+      "data_file": "domains/oncology.jsonl",
+      "index_file": "domains/oncology.idx"
+    },
+    {
+      "slug": "ophthalmology",
+      "name": "Ophthalmology",
+      "count": 500,
+      "data_file": "domains/ophthalmology.jsonl",
+      "index_file": "domains/ophthalmology.idx"
+    },
+    {
+      "slug": "orthopedics_rheumatology",
+      "name": "Orthopedics & Rheumatology",
+      "count": 500,
+      "data_file": "domains/orthopedics_rheumatology.jsonl",
+      "index_file": "domains/orthopedics_rheumatology.idx"
+    },
+    {
+      "slug": "otolaryngology_ent",
+      "name": "Otolaryngology (ENT)",
+      "count": 500,
+      "data_file": "domains/otolaryngology_ent.jsonl",
+      "index_file": "domains/otolaryngology_ent.idx"
+    },
+    {
+      "slug": "psychiatry",
+      "name": "Psychiatry",
+      "count": 500,
+      "data_file": "domains/psychiatry.jsonl",
+      "index_file": "domains/psychiatry.idx"
+    },
+    {
+      "slug": "pulmonology_thoracic",
+      "name": "Pulmonology & Thoracic",
+      "count": 500,
+      "data_file": "domains/pulmonology_thoracic.jsonl",
+      "index_file": "domains/pulmonology_thoracic.idx"
+    },
+    {
+      "slug": "trauma_injury_toxicology",
+      "name": "Trauma, Injury & Toxicology",
+      "count": 500,
+      "data_file": "domains/trauma_injury_toxicology.jsonl",
+      "index_file": "domains/trauma_injury_toxicology.idx"
+    },
+    {
+      "slug": "plastic_reconstructive_surgery",
+      "name": "Plastic & Reconstructive Surgery",
+      "count": 334,
+      "data_file": "domains/plastic_reconstructive_surgery.jsonl",
+      "index_file": "domains/plastic_reconstructive_surgery.idx"
+    }
+  ]
+}

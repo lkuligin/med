@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIMIC-IV Clinical Case &amp; Treatment Explorer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>MIMIC-IV Clinical Case Explorer</h1>
+    </div>
+
+    <div class="controls">
+      <label class="control-group" for="domain-select">
+        <span>Clinical Domain</span>
+        <select id="domain-select" aria-label="Select clinical domain"></select>
+      </label>
+
+      <div class="nav-buttons">
+        <button id="prev-btn" class="btn btn-secondary" type="button" title="Previous case">&larr; Prev</button>
+        <button id="random-btn" class="btn btn-primary" type="button">Random Case</button>
+        <button id="next-btn" class="btn btn-secondary" type="button" title="Next case">Next &rarr;</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="status-bar" aria-live="polite">
+    <div class="status-left">
+      <span id="case-counter" class="pill">Case —</span>
+      <span id="case-id-pill" class="pill pill-mono">ID: —</span>
+      <span id="stream-pill" class="pill pill-stream">Streamed: —</span>
+    </div>
+    <div class="status-right">
+      <input
+        id="field-filter"
+        type="search"
+        placeholder="Filter MIMIC fields (e.g. race, exam, diagnosis)..."
+        aria-label="Filter MIMIC fields"
+      />
+    </div>
+  </section>
+
+  <!-- Mobile tab switcher -->
+  <div class="mobile-tabs" role="tablist">
+    <button id="tab-left" class="tab-btn active" role="tab" aria-selected="true" type="button">
+      Clinical Case (Input)
+    </button>
+    <button id="tab-right" class="tab-btn" role="tab" aria-selected="false" type="button">
+      Treatment Recommendation &amp; Discharge
+    </button>
+  </div>
+
+  <main class="split-layout">
+    <!-- LEFT PANEL: Clinical Case (MIMIC field name -> value) -->
+    <section id="panel-left" class="pane active-pane" aria-label="Clinical Case">
+      <div class="pane-header">
+        <div>
+          <h2>Clinical Case</h2>
+          <p class="pane-subtitle">Presentation mapped as <code>mimic_table.field_name &rarr; value</code></p>
+        </div>
+      </div>
+      <div id="case-fields-container" class="pane-body">
+        <div class="empty-state">Select a clinical domain to load a case.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Free-text Treatment Recommendation + Discharge fields -->
+    <section id="panel-right" class="pane" aria-label="Treatment Recommendation and Discharge Fields">
+      <div class="pane-header">
+        <div>
+          <h2>Treatment Recommendation &amp; Discharge</h2>
+          <p class="pane-subtitle">Human-written treatment plan and discharge outcome fields</p>
+        </div>
+      </div>
+      <div class="pane-body">
+        <article class="card treatment-card">
+          <div class="card-header">
+            <h3>Free-Text Treatment Recommendation</h3>
+            <span class="field-tag">brief_hospital_course + discharge_medications + instructions</span>
+          </div>
+          <pre id="treatment-text" class="treatment-pre">Loading...</pre>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Discharge Outcome Fields</h3>
+            <span class="field-tag">MIMIC field &rarr; value</span>
+          </div>
+          <div id="discharge-fields-container" class="kv-list"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

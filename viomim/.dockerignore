@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+gcs_dataset/
+*.csv
+*.csv.gz
+domain_counts.json
+.git/
